@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guess the Anime</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;padding:18px;min-height:100vh;
+background:linear-gradient(145deg,#100e20,#292047);
+color:white;font-family:system-ui;text-align:center
+}
+.app{
+max-width:650px;margin:auto;padding:22px;
+background:#201b36;border:1px solid #574477;
+border-radius:24px
+}
+h1{color:#ff8dcc;letter-spacing:2px}
+.stats{display:flex;justify-content:space-around;
+gap:8px;flex-wrap:wrap;color:#d7c5ff}
+select,button{
+padding:12px;border:0;border-radius:12px;
+font-size:15px;margin:5px
+}
+select{background:#3a3156;color:white}
+button{background:#483967;color:white;font-weight:bold}
+button:disabled{opacity:.5}
+button.correct{background:#16754d}
+button.wrong{background:#9a3457}
+.clue{
+margin:22px auto;padding:20px;
+width:100%;max-width:320px;min-height:165px;
+border-radius:20px;
+background:linear-gradient(140deg,#49376e,#151326);
+display:flex;flex-direction:column;
+align-items:center;justify-content:center;
+gap:10px
+}
+.clue-icon{font-size:65px}
+.clue-text{color:#e2d5ff}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.answers button{min-height:55px}
+.feedback{min-height:45px;margin:15px}
+.next{background:#c13c91}
+.small{color:#aaa;font-size:12px}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>GUESS THE ANIME</h1>
+<p>Can you recognize the character?</p>
+
+<div class="stats">
+<b>Score: <span id="score">0</span></b>
+<b>Round: <span id="round">1</span></b>
+<b>Streak: <span id="streak">0</span></b>
+</div>
+
+<p>
+<select id="difficulty">
+<option value="0">Easy</option>
+<option value="1">Medium</option>
+<option value="2">Hard</option>
+</select>
+<select id="theme">
+<option>All Anime</option>
+<option>Naruto</option>
+<option>Dragon Ball</option>
+<option>One Piece</option>
+<option>JoJo</option>
+<option>Re:Zero</option>
+</select>
+</p>
+
+<h2 id="stage">STAGE 1: EYES</h2>
+
+<div class="clue">
+<div class="clue-icon" id="clueIcon">👁️</div>
+<div class="clue-text" id="clueText">
+Who is this character?
+</div>
+</div>
+
+<h3>Choose the correct character!</h3>
+<div class="answers" id="answers"></div>
+<div class="feedback" id="feedback"></div>
+
+<button id="hint">💡 Hint</button>
+<button class="next" id="next" disabled>
+Next Question →
+</button>
+
+<p class="small">
+Fan-made anime quiz. Original clue artwork.
+</p>
+</div>
+
+<script>
+const characters=[
+{
+name:"Naruto Uzumaki",anime:"Naruto",level:0,
+hints:["A ninja who dreams of becoming Hokage.","His favorite food is ramen."],
+eyes:"Blue eyes",
+hair:"Spiky blonde hair",
+item:"Orange ninja outfit"
+},
+{
+name:"Goku",anime:"Dragon Ball",level:0,
+hints:["A Saiyan who loves fighting.","He can transform into Super Saiyan."],
+eyes:"Black eyes",
+hair:"Spiky black hair",
+item:"Orange martial arts uniform"
+},
+{
+name:"Monkey D. Luffy",anime:"One Piece",level:0,
+hints:["A pirate with a big dream.","He wears a straw hat."],
+eyes:"Dark eyes",
+hair:"Short black hair",
+item:"Straw hat"
+},
+{
+name:"Rem",anime:"Re:Zero",level:1,
+hints:["A blue-haired maid.","She has a twin sister."],
+eyes:"Blue eyes",
+hair:"Short blue hair",
+item:"Maid outfit"
+},
+{
+name:"Sasuke Uchiha",anime:"Naruto",level:1,
+hints:["A member of the Uchiha clan.","He is Naruto's rival."],
+eyes:"Sharingan eyes",
+hair:"Black spiky hair",
+item:"Uchiha clothing"
+},
+{
+name:"Vegeta",anime:"Dragon Ball",level:1,
+hints:["The proud Saiyan prince.","He is Goku's rival."],
+eyes:"Dark eyes",
+hair:"Upswept black hair",
+item:"Saiyan armor"
+},
+{
+name:"Roronoa Zoro",anime:"One Piece",level:1,
+hints:["A swordsman who uses three swords.","He gets lost easily."],
+eyes:"Sharp eyes",
+hair:"Green hair",
+item:"Three swords"
+},
+{
+name:"Jotaro Kujo",anime:"JoJo",level:1,
+hints:["His Stand is Star Platinum.","He wears a distinctive cap."],
+eyes:"Dark eyes",
+hair:"Black hair",
+item:"Long coat and cap"
+},
+{
+name:"Kakashi Hatake",anime:"Naruto",level:2,
+hints:["Known as the Copy Ninja.","He is Team 7's teacher."],
+eyes:"One visible eye",
+hair:"Silver hair",
+item:"Ninja mask"
+},
+{
+name:"Joseph Joestar",anime:"JoJo",level:2,
+hints:["A clever Joestar from Part 2.","He uses Hamon."],
+eyes:"Green eyes",
+hair:"Brown hair",
+item:"Scarf"
+},
+{
+name:"Bruno Bucciarati",anime:"JoJo",level:2,
+hints:["His Stand creates zippers.","He leads a gang in Italy."],
+eyes:"Blue eyes",
+hair:"Black bob hairstyle",
+item:"Zipper outfit"
+},
+{
+name:"Subaru Natsuki",anime:"Re:Zero",level:2,
+hints:["A boy transported to another world.","He wears a tracksuit."],
+eyes:"Brown eyes",
+hair:"Black hair",
+item:"Tracksuit"
+}
+];
+
+const stages=["EYES","HAIR","ACCESSORIES","OUTFIT"];
+let score=0,round=1,streak=0,stage=0;
+let current=null,locked=false,used=[];
+const $=id=>document.getElementById(id);
+
+function getPool(){
+let level=Number($("difficulty").value);
+let theme=$("theme").value;
+return characters.filter(c=>
+c.level<=level &&
+(theme==="All Anime"||c.anime===theme)
+);
+}
+
+function newQuestion(){
+let pool=getPool();
+let available=pool.filter(c=>!used.includes(c.name));
+if(!available.length){used=[];available=pool}
+current=available[Math.floor(Math.random()*available.length)];
+used.push(current.name);
+locked=false;
+
+$("feedback").textContent="";
+$("next").disabled=true;
+$("answers").innerHTML="";
+$("stage").textContent="STAGE "+(stage+1)+": "+stages[stage];
+
+let clue=current.eyes;
+let icon="👁️";
+
+if(stage===1){clue=current.hair;icon="💇"}
+if(stage===2){clue=current.item;icon="✨"}
+if(stage===3){clue=current.anime+" character";icon="🎭"}
+
+$("clueIcon").textContent=icon;
+$("clueText").textContent=clue;
+
+let choices=[current,...pool.filter(c=>c!==current)
+.sort(()=>Math.random()-.5).slice(0,3)];
+
+choices.sort(()=>Math.random()-.5);
+
+choices.forEach(c=>{
+let b=document.createElement("button");
+b.textContent=c.name;
+b.onclick=()=>answer(b,c);
+$("answers").appendChild(b);
+});
+}
+
+function answer(button,choice){
+if(locked)return;
+locked=true;
+
+let correct=choice.name===current.name;
+
+document.querySelectorAll(".answers button").forEach(b=>{
+b.disabled=true;
+if(b.textContent===current.name)b.classList.add("correct");
+});
+
+if(correct){
+score+=10;
+streak++;
+$("feedback").textContent="Correct! +10 points! ⭐";
+}else{
+streak=0;
+button.classList.add("wrong");
+$("feedback").textContent="Not quite! Answer: "+current.name;
+}
+
+$("score").textContent=score;
+$("streak").textContent=streak;
+$("next").disabled=false;
+}
+
+$("hint").onclick=()=>{
+if(current){
+$("feedback").textContent="Hint: "+current.hints[0];
+}
+};
+
+$("next").onclick=()=>{
+round++;
+if(round%5===0)stage=(stage+1)%stages.length;
+$("round").textContent=round;
+newQuestion();
+};
+
+$("difficulty").onchange=()=>{
+used=[];
+newQuestion();
+};
+
+$("theme").onchange=()=>{
+used=[];
+newQuestion();
+};
+
+newQuestion();
+</script>
+</body>
+</html>
